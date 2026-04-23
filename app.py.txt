@@ -1,0 +1,60 @@
+from flask import Flask, request, jsonify
+import requests
+import os
+
+app = Flask(__name__)
+
+API_KEY = os.getenv("WEATHER_API_KEY")
+
+@app.route("/", methods=["GET"])
+def home():
+    return "Bot de clima activo 🚀"
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    req = request.get_json(force=True)
+
+    ciudad = req.get("queryResult", {}).get("parameters", {}).get("ciudad")
+
+    if not ciudad:
+        return jsonify({
+            "fulfillmentText": "Necesito una ciudad para consultar el clima."
+        })
+
+    url = "http://api.weatherapi.com/v1/current.json"
+    response = requests.get(url, params={
+        "key": API_KEY,
+        "q": ciudad,
+        "lang": "es"
+    })
+
+    data = response.json()
+
+    if "error" in data:
+        return jsonify({
+            "fulfillmentText": f"No encontré la ciudad {ciudad}."
+        })
+
+    temp = data["current"]["temp_c"]
+    clima = data["current"]["condition"]["text"]
+
+    # Emojis según clima
+    emoji = "🌤️"
+    texto = clima.lower()
+
+    if "lluv" in texto:
+        emoji = "🌧️"
+    elif "sol" in texto:
+        emoji = "☀️"
+    elif "nubl" in texto:
+        emoji = "☁️"
+    elif "torment" in texto:
+        emoji = "⛈️"
+    elif "frio" in texto:
+        emoji = "❄️"
+    elif "calor" in texto:
+        emoji = "🔥"
+
+    return jsonify({
+        "fulfillmentText": f"En {ciudad} hay {temp}°C y el clima está {clima} {emoji}"
+    })
